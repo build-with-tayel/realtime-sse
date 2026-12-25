@@ -4,7 +4,7 @@ using OrderTracker.Models.Orders;
 
 namespace OrderTracker.Services.Orders;
 
-public sealed class OrderEventBroadcaster
+public sealed class OrderEventBroadcaster(ILogger<OrderEventBroadcaster> logger)
 {
     private readonly object _gate = new();
     private readonly Dictionary<string, Order> _latest = new();
@@ -34,6 +34,7 @@ public sealed class OrderEventBroadcaster
             if (order.Status is OrderStatus.Delivered)
             {
                 _subscribers.Remove(order.Id);
+                logger.LogInformation("Order {OrderId} delivered. Active subscribers: 0.", order.Id);
             }
         }
     }
@@ -69,6 +70,7 @@ public sealed class OrderEventBroadcaster
                 }
 
                 subscribers.Add(channel);
+                logger.LogInformation("Subscriber connected to {OrderId}. Active subscribers: {Count}.", orderId, subscribers.Count);
             }
         }
 
@@ -85,7 +87,10 @@ public sealed class OrderEventBroadcaster
             {
                 if (_subscribers.TryGetValue(orderId, out HashSet<Channel<Order>>? subscribers))
                 {
-                    subscribers.Remove(channel);
+                    if (subscribers.Remove(channel))
+                    {
+                        logger.LogInformation("Subscriber disconnected from {OrderId}. Active subscribers: {Count}.", orderId, subscribers.Count);
+                    }
                     if (subscribers.Count == 0)
                     {
                         _subscribers.Remove(orderId);
