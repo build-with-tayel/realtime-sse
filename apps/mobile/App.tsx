@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -16,6 +16,14 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  const updateOrder = useCallback((updated: Order) => {
+    setOrders((current) =>
+      current.map((order) =>
+        order.id === updated.id && updated.version > order.version ? updated : order,
+      ),
+    );
+  }, []);
 
   const handleCreateOrder = async () => {
     setIsCreating(true);
@@ -62,7 +70,7 @@ export default function App() {
       </Pressable>
 
       {createError ? <Text style={styles.error}>{createError}</Text> : null}
-      <OrderList orders={orders} />
+      <OrderList orders={orders} onOrderUpdated={updateOrder} />
     </ScrollView>
   );
 }

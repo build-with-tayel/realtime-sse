@@ -1,9 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useOrderStream } from '../hooks/useOrderStream';
 import type { Order } from '../types/orders';
 import { OrderProgress } from './OrderProgress';
 
 type OrderListProps = {
   orders: Order[];
+  onOrderUpdated: (order: Order) => void;
 };
 
 const statusLabels = {
@@ -13,7 +15,7 @@ const statusLabels = {
   Delivered: 'Delivered',
 } as const;
 
-export function OrderList({ orders }: OrderListProps) {
+export function OrderList({ orders, onOrderUpdated }: OrderListProps) {
   if (orders.length === 0) {
     return <Text style={styles.empty}>Create an order to start the demo.</Text>;
   }
@@ -21,15 +23,47 @@ export function OrderList({ orders }: OrderListProps) {
   return (
     <View style={styles.list}>
       {orders.map((order) => (
-        <View key={order.id} style={styles.card}>
-          <View style={styles.header}>
-            <Text style={styles.id}>{order.id}</Text>
-            <Text style={styles.status}>{statusLabels[order.status]}</Text>
-          </View>
-          <Text style={styles.version}>Version {order.version}</Text>
-          <OrderProgress status={order.status} />
-        </View>
+        <OrderCard key={order.id} order={order} onOrderUpdated={onOrderUpdated} />
       ))}
+    </View>
+  );
+}
+
+function OrderCard({
+  order,
+  onOrderUpdated,
+}: {
+  order: Order;
+  onOrderUpdated: (order: Order) => void;
+}) {
+  const connection = useOrderStream(order.id, order.status === 'Delivered', onOrderUpdated);
+  const labels = {
+    connecting: 'Connecting',
+    connected: 'Connected',
+    reconnecting: 'Reconnecting',
+    completed: 'Completed',
+  } as const;
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <Text style={styles.id}>{order.id}</Text>
+        <Text style={styles.status}>{statusLabels[order.status]}</Text>
+      </View>
+      <View style={styles.details}>
+        <Text style={styles.version}>Version {order.version}</Text>
+        <Text
+          accessibilityLabel={`Stream: ${labels[connection]}`}
+          style={[
+            styles.connection,
+            connection === 'connected' && styles.connected,
+            connection === 'reconnecting' && styles.reconnecting,
+          ]}
+        >
+          {labels[connection]}
+        </Text>
+      </View>
+      <OrderProgress status={order.status} />
     </View>
   );
 }
@@ -70,6 +104,29 @@ const styles = StyleSheet.create({
   version: {
     color: '#64748b',
     fontSize: 13,
-    marginTop: 4,
+  },
+  details: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  connection: {
+    backgroundColor: '#f1f5f9',
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: '600',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  connected: {
+    backgroundColor: '#dcfce7',
+    color: '#166534',
+  },
+  reconnecting: {
+    backgroundColor: '#fef3c7',
+    color: '#92400e',
   },
 });
