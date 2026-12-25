@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrderTracker", "OrderTracker.csproj", "{E88D4AA9-57E8-47FF-90AD-FF8C49419F50}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OrderTracker.Api.Tests", "tests\OrderTracker.Api.Tests\OrderTracker.Api.Tests.csproj", "{733E1A99-8180-4F2E-9249-E7C428E33781}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,8 +31,23 @@ Global
 		{E88D4AA9-57E8-47FF-90AD-FF8C49419F50}.Release|x64.Build.0 = Release|Any CPU
 		{E88D4AA9-57E8-47FF-90AD-FF8C49419F50}.Release|x86.ActiveCfg = Release|Any CPU
 		{E88D4AA9-57E8-47FF-90AD-FF8C49419F50}.Release|x86.Build.0 = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|x64.Build.0 = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Debug|x86.Build.0 = Debug|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|Any CPU.Build.0 = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|x64.ActiveCfg = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|x64.Build.0 = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|x86.ActiveCfg = Release|Any CPU
+		{733E1A99-8180-4F2E-9249-E7C428E33781}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{733E1A99-8180-4F2E-9249-E7C428E33781} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
