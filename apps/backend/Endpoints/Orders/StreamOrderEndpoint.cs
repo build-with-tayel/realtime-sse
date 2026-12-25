@@ -1,6 +1,4 @@
-using Microsoft.AspNetCore.Http.HttpResults;
 using OrderTracker.Interfaces.Orders;
-using OrderTracker.Models.Orders;
 using OrderTracker.Services.Orders;
 
 namespace OrderTracker.Endpoints.Orders;
@@ -12,19 +10,20 @@ public static class StreamOrderEndpoint
         endpoints.MapGet("/orders/{id}/stream", StreamOrder)
             .WithName("StreamOrder")
             .WithSummary("Stream order updates")
-            .WithDescription("Sends the current order snapshot followed by order-status events until delivery or disconnection.")
+            .WithDescription("Sends the current order snapshot followed by order-status events with version IDs, a 3000 ms retry hint and heartbeat comments after 15 seconds of inactivity. The stream ends on delivery or disconnection.")
             .WithTags("Orders", "Server-Sent Events")
-            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .Produces<string>(StatusCodes.Status200OK, contentType: "text/event-stream")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
     }
 
-    private static Results<ServerSentEventsResult<Order>, ProblemHttpResult> StreamOrder(
+    private static async Task<IResult> StreamOrder(
         string id,
         IOrderStore store,
         OrderEventBroadcaster broadcaster,
-        CancellationToken cancellationToken)
+        OrderEventStreamWriter streamWriter,
+        HttpContext context)
     {
         if (!store.TryGet(id, out _))
         {
@@ -34,8 +33,7 @@ public static class StreamOrderEndpoint
                 detail: $"No order with ID '{id}' exists.");
         }
 
-        return TypedResults.ServerSentEvents(
-            broadcaster.SubscribeAsync(id, cancellationToken),
-            eventType: "order-status");
+        await streamWriter.WriteAsync(context, broadcaster.SubscribeAsync(id));
+        return TypedResults.Empty;
     }
 }
