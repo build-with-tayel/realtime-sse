@@ -10,6 +10,16 @@ public sealed class OrderEventBroadcaster(ILogger<OrderEventBroadcaster> logger)
     private readonly Dictionary<string, Order> _latest = new();
     private readonly Dictionary<string, HashSet<Channel<Order>>> _subscribers = new();
 
+    internal int GetSubscriberCount(string orderId)
+    {
+        lock (_gate)
+        {
+            return _subscribers.TryGetValue(orderId, out HashSet<Channel<Order>>? subscribers)
+                ? subscribers.Count
+                : 0;
+        }
+    }
+
     public void Publish(Order order)
     {
         lock (_gate)
