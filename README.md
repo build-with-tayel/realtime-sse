@@ -2,9 +2,22 @@
 
 This educational demo tracks an order through `Placed → Preparing → OnTheWay → Delivered` using Server-Sent Events (SSE).
 
-The client opens an HTTP event stream and the server sends order updates over that connection as they happen. The client continues to use ordinary HTTP requests to create orders.
+Server-Sent Events (SSE) is a standardized HTTP-based event stream using the `text/event-stream` media type. The client opens a long-lived HTTP response and the server sends UTF-8 events as updates become available. The stream carries data from server to client; the client uses ordinary HTTP requests to create and advance orders.
 
 This is the third implementation in the series. It uses the same .NET 11 order domain and Expo mobile client so the communication techniques can be compared directly.
+
+## Real-time series
+
+Follow the same order-tracking demo across eight techniques.
+
+- [01 · Short polling](https://github.com/build-with-tayel/realtime-short-polling/blob/dev/README.md)
+- [02 · Long polling](https://github.com/build-with-tayel/realtime-long-polling/blob/dev/README.md)
+- **03 · Server-Sent Events (current)**
+- [04 · WebSockets](https://github.com/build-with-tayel/realtime-websockets/blob/dev/README.md)
+- [05 · SignalR](https://github.com/build-with-tayel/realtime-signalr/blob/dev/README.md)
+- [06 · Azure Web PubSub](https://github.com/build-with-tayel/realtime-managed-pubsub/blob/dev/README.md)
+- [07 · gRPC streaming](https://github.com/build-with-tayel/realtime-gRPC/blob/dev/README.md)
+- [08 · WebTransport](https://github.com/build-with-tayel/realtime-web-transport/blob/dev/README.md)
 
 ## How SSE works
 
@@ -132,20 +145,53 @@ Press Ctrl+C in the Expo, curl and backend terminals.
 
 ## Trade-offs
 
-| Benefit or cost | What it means in this demo |
+### Pros
+
+| Advantage | What it means |
 |---|---|
-| One-way server push | Order updates arrive over an ordinary HTTP response. Creating and advancing orders still use HTTP requests. |
-| Low latency | An active stream delivers a new snapshot as soon as the server publishes it, subject to network and processing latency. |
-| Fewer requests | One active order maintains one stream rather than sending two-second short polls or reopening a long poll after every response. |
-| Open connections | 1,000 active tracked orders can keep about 1,000 server requests open. Ports, memory and hosting limits matter. |
-| Heartbeats | An idle stream emits about four comment frames per minute at the 15-second interval. They keep traffic flowing without triggering UI updates. |
-| Buffering | A proxy can hold response chunks and delay updates. The API disables buffering where supported and flushes each frame. The full hosting path still needs testing. |
-| Reconnection | The mobile client uses the 3-second retry hint with capped backoff. It receives the latest snapshot after reconnecting; intermediate versions missed while offline are not replayed. |
-| Cleanup and state | Delivery or screen unmount cancels the mobile subscription, and server cancellation removes the subscriber. In-memory order state requires a single instance for this demo. |
+| Near-real-time server push | The server sends a new snapshot on an active stream as soon as it publishes the update, subject to network and processing latency. |
+| Reconnection support | Browser `EventSource` reconnects after interruptions and supports event IDs, a server-specified retry interval and the `Last-Event-ID` request header. The server can use that ID to resume from a stored event history. |
+| Lower recurring request overhead | An open stream carries multiple updates on one HTTP response, reducing repeated request headers and empty polling responses. HTTP/2 and HTTP/3 can multiplex streams when supported by the client and hosting path. |
+| Native browser API and readable framing | `EventSource` provides a small browser API for named events and UTF-8 data. JSON payloads, plain text and event IDs are straightforward to inspect using browser tools or curl. |
+| Standard HTTP compatibility | SSE uses HTTP/HTTPS without a WebSocket upgrade. It can integrate into existing HTTP infrastructure that supports long-lived streaming responses. |
 
-Compared with long polling, SSE keeps a single response open across multiple updates. It works well for a one-way feed, while bidirectional communication and a durable event history need additional design.
+The Expo demo uses `expo/fetch` to read and parse the stream, with a three-second retry hint and capped reconnect backoff. A reconnection returns the current snapshot and version. Durable replay of intermediate events would require server-side event history.
 
-The decision is recorded in [ADR 001](docs/adr-001-use-sse.md).
+References: [WHATWG Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) and [MDN SSE guide](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events).
+
+### Cons
+
+| Disadvantage | What it means |
+|---|---|
+| One-way communication | The event stream delivers server-to-client updates. Client commands use separate HTTP requests, such as the POST endpoints for creating and advancing orders. |
+| Persistent connection resources | Each active order in this demo keeps a pending event stream and subscriber state. Large numbers of clients require connection capacity, memory, bounded buffering and fan-out resources. Hosting with short request limits may require frequent renewal. |
+| HTTP/1.1 browser connection limits | Browsers commonly allow around six concurrent HTTP/1.1 connections per origin, shared across tabs. Multiple streams can consume that capacity and delay ordinary requests. HTTP/2 and HTTP/3 multiplexing improve this, subject to negotiated stream limits. |
+| Text-only event format and authentication constraints | SSE carries UTF-8 text. Binary data needs an encoding such as Base64, which adds size. Native browser `EventSource` supports credential options and has no arbitrary request-header option; cookie authentication or a Fetch-based SSE client can support alternative authentication flows. |
+| Intermediate buffering and timeouts | Proxies, CDNs and load balancers can buffer events or close idle responses. Streaming requires appropriate timeout and buffering configuration. The demo flushes each event and sends heartbeats; the full hosted path still needs verification. |
+
+### Idle traffic versus connection resources
+
+Compare one unchanged active order across the three demos. These rates are illustrative and exclude setup, update traffic and reconnects.
+
+| Metric | Short polling (2 seconds) | Long polling (25 seconds) | SSE (15-second heartbeat) |
+|---|---:|---:|---:|
+| Recurring HTTP requests per minute | 30 | About 2.4 | 0 while the stream remains connected |
+| Recurring HTTP requests per second for 1,000 active orders | 500 | About 40 | 0 while streams remain connected |
+| Pending requests for 1,000 unchanged active orders | Brief, subject to request duration | About 1,000 | About 1,000 logical event streams |
+| Update detection | Next poll | Pending request completes on change | Next event on the open stream |
+
+Each idle SSE stream emits about four heartbeat comment frames per minute with the configured 15-second interval. These frames keep traffic flowing without changing the order version or triggering a UI update. Physical connection counts depend on the HTTP protocol and multiplexing.
+
+Delivery or screen unmount cancels the mobile subscription, and server cancellation removes the subscriber. The demo keeps order state and subscriptions in memory; horizontal scaling requires shared order state and distributed notification.
+
+### When to use SSE
+
+- LLM token streaming and other incremental text responses.
+- Live tickers, dashboards and activity feeds.
+- CI/CD logs and background job progress.
+- Notifications and order tracking where updates predominantly flow from server to client.
+
+For frequent low-latency two-way interaction, such as multiplayer games or collaborative editing, consider [WebSockets](https://github.com/build-with-tayel/realtime-websockets/blob/dev/README.md).
 
 ## Infrastructure
 
