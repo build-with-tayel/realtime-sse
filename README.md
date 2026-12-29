@@ -23,28 +23,8 @@ Follow the same order-tracking demo across eight techniques.
 
 The app creates an order with a normal HTTP POST and opens one event stream per active order. The server sends the current snapshot immediately, followed by each subsequent order update. An event ID identifies the version; the client applies only newer versions to the order card.
 
-```mermaid
-sequenceDiagram
-    participant App as Expo mobile app
-    participant API as .NET API
-    participant Operator as Demo operator
-    App->>API: POST /orders
-    API-->>App: 201 Placed, version 0
-    App->>API: GET /orders/id/stream
-    API-->>App: 200 text/event-stream
-    API-->>App: order-status, id 0
-    Note over App,API: Stream stays open
-    API-->>App: Heartbeat comment after 15 idle seconds
-    Operator->>API: POST /orders/id/advance
-    API-->>Operator: 200 Preparing, version 1
-    API-->>App: order-status, id 1
-    Note over App,API: Reconnect after an interruption
-    App->>API: GET /orders/id/stream
-    API-->>App: Current snapshot, id 1
-    Operator->>API: Advance to OnTheWay and Delivered
-    API-->>App: order-status, id 2 then id 3
-    Note over App,API: Close stream at Delivered
-```
+<img width="2327" height="1718" alt="image (2)" src="https://github.com/user-attachments/assets/d65fca0d-8a6b-450e-b65f-c94d0efb4252" />
+
 
 An example event on the wire:
 
